@@ -23,6 +23,21 @@ Item {
             return image.pixel(Math.floor(x * image.width / dial.width), Math.floor(y * image.height / dial.height))
         }
 
+        function test_groundAxesReachCenter() {
+            dial.valid = false
+            try {
+                // On both sides of the origin, even the innermost part of each radius is visible.
+                tryVerify(() => {
+                    const image = grabImage(dial)
+                    const background = sample(image, 202, 202)
+                    return [[202, 210], [218, 210], [210, 202], [210, 218]].every(
+                        point => sample(image, point[0], point[1]).b > background.b + 0.08)
+                })
+            } finally {
+                dial.valid = true
+            }
+        }
+
         function test_guideCrossesUpperFacets() {
             // Both pixels are inside the guide and the opaque hull. Their depth order is opposite.
             tryVerify(() => sample(grabImage(dial), 216, 202).r > 0.6)

@@ -164,12 +164,20 @@ Canvas {
             ctx.stroke()
             ctx.restore()
         }
-        function groundTicks() {
-            for (const direction of [[1, 0], [-1, 0], [0, -1]]) {
-                const e = direction[0], n = direction[1]
-                const inner = project(0.83 * e, 0.83 * n, 0), edge = project(e, n, 0)
-                depthLine(inner, edge, edge.z >= 0 ? "#90a0af" : "#586a7a", 1, Math.max(0.65, size * 0.0035))
+        const origin = {x: cx, y: cy, z: 0}
+        function groundAxes() {
+            ctx.save()
+            // At zero altitude, depth depends only on screen y. All four radii share one clip.
+            clipBehindFaces(origin, 0, ct / (r * st))
+            ctx.lineWidth = Math.max(0.65, size * 0.0035)
+            for (const edge of [project(0, 1, 0), project(1, 0, 0), project(0, -1, 0), project(-1, 0, 0)]) {
+                ctx.beginPath()
+                ctx.moveTo(cx, cy)
+                ctx.lineTo(edge.x, edge.y)
+                ctx.strokeStyle = edge.z >= 0 ? "#90a0af" : "#586a7a"
+                ctx.stroke()
             }
+            ctx.restore()
         }
         if (live) {
             const h = headingDeg * rad, p = pitchDeg * rad, b = rollDeg * rad
@@ -237,9 +245,8 @@ Canvas {
             face([right, tail, top], "#8ba5b9", true)
             face([tail, left, top], "#a9bdca", true)
 
-            const origin = {x: cx, y: cy, z: 0}
-            // The camera is above the ground plane. A guide above that plane tints its ticks.
-            if (sp >= 0) groundTicks()
+            // The camera is above the ground plane. A guide above that plane tints its axes.
+            if (sp >= 0) groundAxes()
             // The floor edge has constant opacity. A gradient normal to it reaches full strength at the tip.
             const dx = rim.x - cx, dy = rim.y - cy
             const tx = tip.x - cx, ty = tip.y - cy
@@ -269,9 +276,9 @@ Canvas {
             const guideWidth = Math.max(0.8, size * 0.0045)
             depthLine(origin, rim, projectionColor, 0.48, guideWidth)
             depthLine(rim, tip, projectionColor, 0.88, guideWidth)
-            if (sp < 0) groundTicks()
+            if (sp < 0) groundAxes()
         } else {
-            groundTicks()
+            groundAxes()
         }
         // All geometry is inside the sphere, so the near semicircle is at its front surface.
         equator(true)
