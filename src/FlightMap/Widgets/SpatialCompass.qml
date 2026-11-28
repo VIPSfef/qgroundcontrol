@@ -167,6 +167,29 @@ Canvas {
             const rim = project(sh, ch, 0)
             const tip = vertex(noseLength, 0, 0)
 
+            const tail = vertex(-0.70, 0, 0)
+            const left = vertex(-0.38, -0.22, 0), right = vertex(-0.38, 0.22, 0)
+            const top = vertex(-0.28, 0, 0.18)
+            if (face([tip, left, tail, right], "#c19879", false)) {
+                // face() leaves the belly path current; keep its outline and seams inside that face.
+                ctx.save()
+                ctx.clip()
+                ctx.strokeStyle = "#eff6ff"
+                ctx.lineWidth = Math.max(1, size * 0.009)
+                ctx.stroke()
+                ctx.beginPath()
+                ctx.moveTo(tail.x, tail.y)
+                ctx.lineTo(tip.x, tip.y)
+                ctx.moveTo(left.x, left.y)
+                ctx.lineTo(right.x, right.y)
+                ctx.strokeStyle = "#634c3d"
+                ctx.globalAlpha = undersideLineOpacity
+                ctx.lineWidth = Math.max(0.5, size * undersideLineWidth)
+                ctx.stroke()
+                ctx.restore()
+            }
+
+            // Keep the bearing guide visible over the belly. Upper facets occlude it.
             // The floor edge has constant opacity. A gradient normal to it reaches full strength at the tip.
             const dx = rim.x - cx, dy = rim.y - cy
             const floorLength = Math.hypot(dx, dy)
@@ -203,27 +226,6 @@ Canvas {
             ctx.stroke()
             ctx.restore()
 
-            const tail = vertex(-0.70, 0, 0)
-            const left = vertex(-0.38, -0.22, 0), right = vertex(-0.38, 0.22, 0)
-            const top = vertex(-0.28, 0, 0.18)
-            if (face([tip, left, tail, right], "#c19879", false)) {
-                // face() leaves the belly path current; keep its outline and seams inside that face.
-                ctx.save()
-                ctx.clip()
-                ctx.strokeStyle = "#eff6ff"
-                ctx.lineWidth = Math.max(1, size * 0.009)
-                ctx.stroke()
-                ctx.beginPath()
-                ctx.moveTo(tail.x, tail.y)
-                ctx.lineTo(tip.x, tip.y)
-                ctx.moveTo(left.x, left.y)
-                ctx.lineTo(right.x, right.y)
-                ctx.strokeStyle = "#634c3d"
-                ctx.globalAlpha = undersideLineOpacity
-                ctx.lineWidth = Math.max(0.5, size * undersideLineWidth)
-                ctx.stroke()
-                ctx.restore()
-            }
             face([left, tip, top], "#edf4fa", true)
             face([tip, right, top], "#bed5e5", true)
             face([right, tail, top], "#8ba5b9", true)
