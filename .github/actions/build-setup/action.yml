@@ -116,6 +116,11 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Read upstream release tags for the fork version
+      if: github.repository == 'VIPSfef/qgroundcontrol' && github.ref == 'refs/heads/spatial-compass'
+      shell: bash
+      run: git fetch --quiet --no-tags --filter=blob:none https://github.com/mavlink/qgroundcontrol.git 'refs/tags/v*:refs/tags/v*'
+
     - name: Validate inputs
       shell: bash
       env:

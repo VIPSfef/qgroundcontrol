@@ -102,7 +102,7 @@ doInstall:
     SetRegView 64
     SetOutPath $INSTDIR
     ; Install payload
-    File /r /x ${EXENAME}.pdb /x ${EXENAME}.lib /x ${EXENAME}.exp ${DESTDIR}\*.*
+    File /r /x "${EXENAME}.pdb" /x "${EXENAME}.lib" /x "${EXENAME}.exp" "${DESTDIR}\*.*"
 
     ; Create uninstaller and ARP data
     WriteUninstaller "$INSTDIR\${EXENAME}-Uninstall.exe"
