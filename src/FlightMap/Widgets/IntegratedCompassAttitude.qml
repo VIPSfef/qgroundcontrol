@@ -63,6 +63,7 @@ Item {
             width: parent.width - compassBorder
             height: width
             visible: !control.usedByMultipleVehicleList
+            lightMode: control.qgcPal.globalTheme === QGCPalette.Light
             readonly property var currentVehicle: visible ? control.vehicle : null
             readonly property var settings: QGroundControl.settingsManager.flyViewSettings
             readonly property bool showCues: settings.showAdditionalIndicatorsCompass.value && !!currentVehicle

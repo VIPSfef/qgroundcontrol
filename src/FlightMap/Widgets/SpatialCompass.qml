@@ -10,17 +10,43 @@ Canvas {
     property real homeDeg: NaN
     property real waypointDeg: NaN
     property real courseDeg: NaN
+    property bool lightMode: false
+
+    // Outdoor / Indoor colors, paired by role. Rebuilt only when the QGC theme changes.
+    readonly property var dialColors: ({
+        bezel:         lightMode ? "#e3eaee" : "#101317",
+        ticks:         lightMode ? "#273b49" : "#ccd3da",
+        field:         lightMode ? "#f7fafb" : "#182330",
+        rim:           lightMode ? "#415969" : "#95a6b6",
+        nearAxis:      lightMode ? "#405b70" : "#90a0af",
+        farAxis:       lightMode ? "#647582" : "#586a7a",
+        headingMarker: lightMode ? "#ae2419" : "#ed4647",
+        markerStripe:  lightMode ? "#ffffff" : "#fff5ee",
+        north:         lightMode ? "#10232f" : "#f5f7fa",
+        text:          lightMode ? "#10232f" : "#ffffff",
+        textHalo:      lightMode ? "#ffffff" : "#14202b",
+        guide:         lightMode ? "#005c70" : "#60cde4",
+        course:        lightMode ? "#005980" : "#68cfff",
+        waypoint:      lightMode ? "#13633e" : "#6ee3ab",
+        belly:         lightMode ? "#a97448" : "#c19879",
+        bellyRim:      lightMode ? "#593f2d" : "#eff6ff",
+        bellySeam:     lightMode ? "#47301f" : "#634c3d",
+        leftFace:      lightMode ? "#7394a9" : "#edf4fa",
+        rightFace:     lightMode ? "#446d87" : "#bed5e5",
+        rightTail:     lightMode ? "#365569" : "#8ba5b9",
+        leftTail:      lightMode ? "#607f91" : "#a9bdca"
+    })
 
     // Bezel appearance. Sizes and positions below are fractions of the dial diameter.
     readonly property int bezelStepDegrees: 10
-    readonly property color headingMarkerColor: "#ed4647"
+    readonly property color headingMarkerColor: dialColors.headingMarker
     readonly property real headingMarkerHalfWidth: 0.02
     readonly property real headingTextScale: 0.073
     // Right/top anchor of the heading text, measured from the dial's top-left corner.
     readonly property point headingTextAnchor: Qt.point(0.98, 0.89)
 
     // Shading between the nose and its bearing on the equator.
-    readonly property color projectionColor: "#60cde4"
+    readonly property color projectionColor: dialColors.guide
     property real projectionFillOpacity: 0.55
     // The flat belly carries two subtle seams. The upper facets have no painted edges.
     readonly property real undersideLineWidth: 0.0026
@@ -47,6 +73,7 @@ Canvas {
     onWaypointDegChanged: requestPaint()
     onCourseDegChanged: requestPaint()
     onProjectionFillOpacityChanged: requestPaint()
+    onDialColorsChanged: requestPaint()
     onBezelTicksChanged: requestPaint()
     onHeadingMarkerColorChanged: requestPaint()
     onHeadingMarkerHalfWidthChanged: requestPaint()
@@ -70,6 +97,8 @@ Canvas {
         const view = (noseUp && hasHeading ? headingDeg : 0) * rad
         const cv = Math.cos(view), sv = Math.sin(view)
         const tilt = 24 * rad, ct = Math.cos(tilt), st = Math.sin(tilt)
+        const ink = dialColors
+        const axisWidth = Math.max(lightMode ? 1 : 0.65, size * 0.0035)
         // East, north, up -> a fixed oblique view; depth increases toward the observer.
         function project(e, n, u) {
             const far = e * sv + n * cv
@@ -82,6 +111,12 @@ Canvas {
             ctx.font = "bold " + Math.round(pixels) + "px sans-serif"
             ctx.textAlign = "center"
             ctx.textBaseline = "middle"
+            if (lightMode) {
+                ctx.lineJoin = "round"
+                ctx.strokeStyle = ink.textHalo
+                ctx.lineWidth = Math.max(1.4, pixels * 0.12)
+                ctx.strokeText(text, x, y)
+            }
             ctx.fillText(text, x, y)
         }
         function equator(front) {
@@ -92,29 +127,29 @@ Canvas {
             ctx.moveTo(cx - r, cy)
             ctx.bezierCurveTo(cx - r, cy + k * halfHeight, cx - k * r, cy + halfHeight, cx, cy + halfHeight)
             ctx.bezierCurveTo(cx + k * r, cy + halfHeight, cx + r, cy + k * halfHeight, cx + r, cy)
-            ctx.strokeStyle = front ? "#90a0af" : "#586a7a"
-            ctx.lineWidth = Math.max(0.65, size * 0.0035)
+            ctx.strokeStyle = front ? ink.nearAxis : ink.farAxis
+            ctx.lineWidth = axisWidth
             ctx.stroke()
         }
         const outer = size * 0.490
         ctx.beginPath()
         ctx.arc(cx, cy, outer, 0, Math.PI * 2)
-        ctx.fillStyle = "#101317"
+        ctx.fillStyle = ink.bezel
         ctx.fill()
         ctx.beginPath()
         for (const tick of bezelTicks) {
             ctx.moveTo(cx + size * tick.inner * tick.x, cy + size * tick.inner * tick.y)
             ctx.lineTo(cx + size * 0.479 * tick.x, cy + size * 0.479 * tick.y)
         }
-        ctx.strokeStyle = "#ccd3da"
-        ctx.lineWidth = Math.max(0.8, size * 0.005)
+        ctx.strokeStyle = ink.ticks
+        ctx.lineWidth = Math.max(lightMode ? 1.25 : 0.8, size * 0.005)
         ctx.stroke()
 
         ctx.beginPath()
         ctx.arc(cx, cy, r, 0, Math.PI * 2)
-        ctx.fillStyle = "#182330"
+        ctx.fillStyle = ink.field
         ctx.fill()
-        ctx.strokeStyle = "#95a6b6"
+        ctx.strokeStyle = ink.rim
         ctx.lineWidth = Math.max(1, size * 0.008)
         ctx.stroke()
         equator(false)
@@ -169,12 +204,12 @@ Canvas {
             ctx.save()
             // At zero altitude, depth depends only on screen y. All four radii share one clip.
             clipBehindFaces(origin, 0, ct / (r * st))
-            ctx.lineWidth = Math.max(0.65, size * 0.0035)
+            ctx.lineWidth = axisWidth
             for (const edge of [project(0, 1, 0), project(1, 0, 0), project(0, -1, 0), project(-1, 0, 0)]) {
                 ctx.beginPath()
                 ctx.moveTo(cx, cy)
                 ctx.lineTo(edge.x, edge.y)
-                ctx.strokeStyle = edge.z >= 0 ? "#90a0af" : "#586a7a"
+                ctx.strokeStyle = edge.z >= 0 ? ink.nearAxis : ink.farAxis
                 ctx.stroke()
             }
             ctx.restore()
@@ -221,11 +256,11 @@ Canvas {
             const tail = vertex(-0.70, 0, 0)
             const left = vertex(-0.38, -0.22, 0), right = vertex(-0.38, 0.22, 0)
             const top = vertex(-0.28, 0, 0.18)
-            if (face([tip, left, tail, right], "#c19879", false)) {
+            if (face([tip, left, tail, right], ink.belly, false)) {
                 // face() leaves the belly path current; keep its outline and seams inside that face.
                 ctx.save()
                 ctx.clip()
-                ctx.strokeStyle = "#eff6ff"
+                ctx.strokeStyle = ink.bellyRim
                 ctx.lineWidth = Math.max(1, size * 0.009)
                 ctx.stroke()
                 ctx.beginPath()
@@ -233,17 +268,17 @@ Canvas {
                 ctx.lineTo(tip.x, tip.y)
                 ctx.moveTo(left.x, left.y)
                 ctx.lineTo(right.x, right.y)
-                ctx.strokeStyle = "#634c3d"
+                ctx.strokeStyle = ink.bellySeam
                 ctx.globalAlpha = undersideLineOpacity
                 ctx.lineWidth = Math.max(0.5, size * undersideLineWidth)
                 ctx.stroke()
                 ctx.restore()
             }
 
-            face([left, tip, top], "#edf4fa", true)
-            face([tip, right, top], "#bed5e5", true)
-            face([right, tail, top], "#8ba5b9", true)
-            face([tail, left, top], "#a9bdca", true)
+            face([left, tip, top], ink.leftFace, true)
+            face([tip, right, top], ink.rightFace, true)
+            face([right, tail, top], ink.rightTail, true)
+            face([tail, left, top], ink.leftTail, true)
 
             // The camera is above the ground plane. A guide above that plane tints its axes.
             if (sp >= 0) groundAxes()
@@ -273,8 +308,8 @@ Canvas {
                 ctx.fill()
                 ctx.restore()
             }
-            const guideWidth = Math.max(0.8, size * 0.0045)
-            depthLine(origin, rim, projectionColor, 0.48, guideWidth)
+            const guideWidth = Math.max(lightMode ? 1.2 : 0.8, size * 0.0045)
+            depthLine(origin, rim, projectionColor, lightMode ? 0.78 : 0.48, guideWidth)
             depthLine(rim, tip, projectionColor, 0.88, guideWidth)
             if (sp < 0) groundAxes()
         } else {
@@ -288,10 +323,11 @@ Canvas {
             textAt(label, at.x, at.y, color, pixels)
             ctx.restore()
         }
-        worldLabel("N", project(0, 0.87, 0), "#f5f7fa", size * 0.072)
+        const northPixels = lightMode ? Math.min(size * 0.12, Math.max(9, size * 0.072)) : size * 0.072
+        worldLabel("N", project(0, 0.87, 0), ink.north, northPixels)
         // Optional QGC direction cues lie on the same horizontal plane as the cardinal marks.
         if (live) {
-            for (const cue of [[homeDeg,"L","#ffffff"], [courseDeg,"▴","#68cfff"], [waypointDeg,"◆","#6ee3ab"]]) {
+            for (const cue of [[homeDeg,"L",ink.text], [courseDeg,"▴",ink.course], [waypointDeg,"◆",ink.waypoint]]) {
                 if (!isFinite(cue[0])) continue
                 const a = cue[0] * rad
                 const at = project(0.69 * Math.sin(a), 0.69 * Math.cos(a), 0)
@@ -313,22 +349,23 @@ Canvas {
             ctx.beginPath()
             ctx.moveTo(0, -size * 0.474)
             ctx.lineTo(0, -size * 0.428)
-            ctx.strokeStyle = "#fff5ee"
+            ctx.strokeStyle = ink.markerStripe
             ctx.lineWidth = Math.max(1, size * 0.007)
             ctx.stroke()
             ctx.restore()
         }
         const degrees = hasHeading ? ((Math.round(headingDeg) % 360 + 360) % 360) + "°" : "—"
-        ctx.font = "bold " + Math.round(size * headingTextScale) + "px sans-serif"
+        const headingPixels = lightMode ? Math.min(size * 0.12, Math.max(10, size * headingTextScale)) : size * headingTextScale
+        ctx.font = "bold " + Math.round(headingPixels) + "px sans-serif"
         ctx.textAlign = "right"
         ctx.textBaseline = "top"
         ctx.lineJoin = "round"
-        ctx.strokeStyle = "#14202b"
+        ctx.strokeStyle = ink.textHalo
         ctx.lineWidth = Math.max(1.6, size * 0.013)
         const labelX = cx + size * (headingTextAnchor.x - 0.5)
         const labelY = cy + size * (headingTextAnchor.y - 0.5)
         ctx.strokeText(degrees, labelX, labelY)
-        ctx.fillStyle = "#ffffff"
+        ctx.fillStyle = ink.text
         ctx.fillText(degrees, labelX, labelY)
     }
 }

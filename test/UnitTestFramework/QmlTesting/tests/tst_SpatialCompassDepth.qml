@@ -48,5 +48,19 @@ Item {
             tryVerify(() => sample(grabImage(dial), 230, 210).b > visible.b + 0.04)
             compare(sample(grabImage(dial), 216, 202), hidden)
         }
+
+        function test_lightPaletteRepaintsWithoutTelemetry() {
+            const indoor = sample(grabImage(dial), 210, 78)
+            verify(indoor.r < 0.2)
+            try {
+                dial.lightMode = true
+                tryVerify(() => sample(grabImage(dial), 210, 78).r > 0.9)
+                const image = grabImage(dial)
+                verify(sample(image, 82, 210).r < 0.65) // East-west axis on the bright field.
+            } finally {
+                dial.lightMode = false
+            }
+            tryVerify(() => Qt.colorEqual(sample(grabImage(dial), 210, 78), indoor))
+        }
     }
 }
