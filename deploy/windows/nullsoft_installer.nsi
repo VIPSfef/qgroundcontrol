@@ -89,12 +89,19 @@ cleanupOrphanedRegistry:
 doUninstall:
     DetailPrint "Uninstalling previous version..."
     ClearErrors
-    ExecWait "$R0 /S -LEAVE_DATA=1 _?=$INSTDIR"
+    # Keep the running uninstaller outside the directory it removes. Use its old directory.
+    ${GetParent} "$R1" $R2
+    ${GetFileName} "$R1" $R4
+    InitPluginsDir
+    CopyFiles /SILENT /FILESONLY "$R1" "$PLUGINSDIR"
+    ${IfNot} ${Errors}
+        ExecWait '"$PLUGINSDIR\$R4" /S -LEAVE_DATA=1 _?=$R2' $R3
+    ${EndIf}
     ${If} ${Errors}
         MessageBox MB_OK|MB_ICONEXCLAMATION "Failed to start previous uninstaller."
         Abort
     ${EndIf}
-    IntCmp $0 0 doInstall
+    IntCmp $R3 0 doInstall
     MessageBox MB_OK|MB_ICONEXCLAMATION "Could not remove a previously installed ${APPNAME} version.$\n$\nPlease remove it before continuing."
     Abort
 
@@ -105,9 +112,9 @@ doInstall:
     File /r /x "${EXENAME}.pdb" /x "${EXENAME}.lib" /x "${EXENAME}.exp" "${DESTDIR}\*.*"
 
     ; Create uninstaller and ARP data
-    WriteUninstaller "$INSTDIR\${EXENAME}-Uninstall.exe"
+    WriteUninstaller "$INSTDIR\${APPDISPLAYNAME}-Uninstall.exe"
     WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "DisplayName"    "${APPDISPLAYNAME}"
-    WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "UninstallString" "$\"$INSTDIR\${EXENAME}-Uninstall.exe$\""
+    WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "UninstallString" "$\"$INSTDIR\${APPDISPLAYNAME}-Uninstall.exe$\""
     WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "DisplayIcon"     "$INSTDIR\bin\${EXENAME}.exe"
     WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation" "$INSTDIR"
     WriteRegDWORD HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "NoModify" 1

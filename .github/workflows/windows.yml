@@ -202,6 +202,13 @@ jobs:
           Write-Host "Installing $($installerExe.Name) to $installDir"
           $install = Start-Process $installerExe.FullName -ArgumentList '/S' -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Rocket install failed: $($install.ExitCode)" }
+          if ("${{ matrix.variant }}" -eq "amd64") {
+            $upgrade = Start-Process $installerExe.FullName -ArgumentList '/S' -Wait -PassThru
+            if ($upgrade.ExitCode -ne 0) { throw "HyRUS upgrade failed: $($upgrade.ExitCode)" }
+            $session = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'
+            $pending = Get-ItemPropertyValue $session -Name PendingFileRenameOperations -ErrorAction SilentlyContinue
+            if ($pending -like "*$installDir*") { throw "Upgrade queued removal of installed paths" }
+          }
           $binary = Join-Path $installDir "bin\$appName.exe"
           if (-not (Test-Path $binary)) {
             Write-Error "Windows executable not found at $binary after install"
