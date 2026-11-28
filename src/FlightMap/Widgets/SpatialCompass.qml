@@ -19,9 +19,12 @@ Canvas {
     // Right/top anchor of the heading text, measured from the dial's top-left corner.
     readonly property point headingTextAnchor: Qt.point(0.98, 0.89)
 
-    // North-east plane projection of the nose.
+    // Shading between the nose and its bearing on the equator.
     readonly property color projectionColor: "#60cde4"
     readonly property real projectionFillOpacity: 0.55
+    // The flat belly carries two subtle seams. The upper facets have no painted edges.
+    readonly property real undersideLineWidth: 0.0026
+    readonly property real undersideLineOpacity: 0.30
 
     // Unit directions are constant even while telemetry changes.
     readonly property var bezelTicks: {
@@ -124,6 +127,7 @@ Canvas {
         equator(false)
         equator(true)
 
+        const visibleFaces = []
         if (live) {
             const h = headingDeg * rad, p = pitchDeg * rad, b = rollDeg * rad
             const sh = Math.sin(h), ch = Math.cos(h), sp = Math.sin(p), cp = Math.cos(p)
@@ -146,97 +150,109 @@ Canvas {
                 ctx.closePath()
                 ctx.fillStyle = color
                 ctx.fill()
+                visibleFaces.push(points)
                 return true
             }
             const noseLength = 0.88
-            const northTip = noseLength * cp * ch, eastTip = noseLength * cp * sh
-            const foot = project(eastTip, northTip, 0)
-            const tip = project(eastTip, northTip, noseLength * sp)
+            const rim = project(sh, ch, 0)
+            const tip = vertex(noseLength, 0, 0)
 
             // The floor edge has constant opacity. A gradient normal to it reaches full strength at the tip.
-            const dx = foot.x - cx, dy = foot.y - cy
+            const dx = rim.x - cx, dy = rim.y - cy
             const floorLength = Math.hypot(dx, dy)
-            const rise = tip.y - foot.y
+            const nx = -dy / floorLength, ny = dx / floorLength
+            const heightOnScreen = (tip.x - rim.x) * nx + (tip.y - rim.y) * ny
             ctx.save()
-            if (floorLength > 0.5 && Math.abs(rise) > 0.5) {
-                const nx = -dy / floorLength, ny = dx / floorLength
-                const heightOnScreen = rise * ny
-                if (Math.abs(heightOnScreen) > 0.5) {
-                    const wash = ctx.createLinearGradient(foot.x, foot.y, foot.x + nx * heightOnScreen,
-                                                           foot.y + ny * heightOnScreen)
-                    const color = projectionColor
-                    wash.addColorStop(0, Qt.rgba(color.r, color.g, color.b, 0.10))
-                    wash.addColorStop(0.55, Qt.rgba(color.r, color.g, color.b, 0.55))
-                    wash.addColorStop(1, color)
-                    ctx.globalAlpha = projectionFillOpacity
-                    ctx.fillStyle = wash
-                    ctx.beginPath()
-                    ctx.moveTo(cx, cy)
-                    ctx.lineTo(foot.x, foot.y)
-                    ctx.lineTo(tip.x, tip.y)
-                    ctx.closePath()
-                    ctx.fill()
-                }
+            if (Math.abs(heightOnScreen) > 0.5) {
+                const wash = ctx.createLinearGradient(rim.x, rim.y, rim.x + nx * heightOnScreen,
+                                                       rim.y + ny * heightOnScreen)
+                const color = projectionColor
+                wash.addColorStop(0, Qt.rgba(color.r, color.g, color.b, 0.10))
+                wash.addColorStop(0.55, Qt.rgba(color.r, color.g, color.b, 0.55))
+                wash.addColorStop(1, color)
+                ctx.globalAlpha = projectionFillOpacity
+                ctx.fillStyle = wash
+                ctx.beginPath()
+                ctx.moveTo(cx, cy)
+                ctx.lineTo(rim.x, rim.y)
+                ctx.lineTo(tip.x, tip.y)
+                ctx.closePath()
+                ctx.fill()
             }
             ctx.strokeStyle = projectionColor
             ctx.lineWidth = Math.max(0.8, size * 0.0045)
             ctx.beginPath()
             ctx.moveTo(cx, cy)
-            ctx.lineTo(foot.x, foot.y)
+            ctx.lineTo(rim.x, rim.y)
             ctx.globalAlpha = 0.48
             ctx.stroke()
             ctx.beginPath()
-            ctx.moveTo(foot.x, foot.y)
+            ctx.moveTo(rim.x, rim.y)
             ctx.lineTo(tip.x, tip.y)
             ctx.globalAlpha = 0.88
-            ctx.stroke()
-            ctx.beginPath()
-            ctx.arc(foot.x, foot.y, Math.max(1.6, size * 0.012), 0, Math.PI * 2)
-            ctx.globalAlpha = 1
-            ctx.fillStyle = "#182330"
-            ctx.fill()
             ctx.stroke()
             ctx.restore()
 
             const tail = vertex(-0.70, 0, 0)
             const left = vertex(-0.38, -0.22, 0), right = vertex(-0.38, 0.22, 0)
             const top = vertex(-0.28, 0, 0.18)
-            const baseVisible = face([tip, left, tail, right], "#c19879")
-            const frontLeft = face([left, tip, top], "#edf4fa")
-            const frontRight = face([tip, right, top], "#bed5e5")
-            const rearRight = face([right, tail, top], "#8ba5b9")
-            const rearLeft = face([tail, left, top], "#a9bdca")
-
-            // An edge shared by two visible faces is a crease; one visible face marks the silhouette.
-            const edges = [
-                [tip, left, baseVisible, frontLeft], [left, tail, baseVisible, rearLeft],
-                [tail, right, baseVisible, rearRight], [right, tip, baseVisible, frontRight],
-                [top, tip, frontLeft, frontRight], [top, right, frontRight, rearRight],
-                [top, tail, rearRight, rearLeft], [top, left, rearLeft, frontLeft]
-            ]
-            ctx.lineCap = "round"
-            ctx.lineWidth = Math.max(0.8, size * 0.0055)
-            for (const silhouette of [false, true]) {
-                ctx.beginPath()
-                for (const [start, end, sideA, sideB] of edges) {
-                    if (!sideA && !sideB) continue
-                    if ((sideA !== sideB) !== silhouette) continue
-                    ctx.moveTo(start.x, start.y)
-                    ctx.lineTo(end.x, end.y)
-                }
-                ctx.strokeStyle = silhouette ? "#eff6ff" : "#4d6578"
+            if (face([tip, left, tail, right], "#c19879")) {
+                // face() leaves the belly path current; keep its outline and seams inside that face.
+                ctx.save()
+                ctx.clip()
+                ctx.strokeStyle = "#eff6ff"
+                ctx.lineWidth = Math.max(1, size * 0.009)
                 ctx.stroke()
+                ctx.beginPath()
+                ctx.moveTo(tail.x, tail.y)
+                ctx.lineTo(tip.x, tip.y)
+                ctx.moveTo(left.x, left.y)
+                ctx.lineTo(right.x, right.y)
+                ctx.strokeStyle = "#634c3d"
+                ctx.globalAlpha = undersideLineOpacity
+                ctx.lineWidth = Math.max(0.5, size * undersideLineWidth)
+                ctx.stroke()
+                ctx.restore()
             }
+            face([left, tip, top], "#edf4fa")
+            face([tip, right, top], "#bed5e5")
+            face([right, tail, top], "#8ba5b9")
+            face([tail, left, top], "#a9bdca")
         }
-        const north = project(0, 0.87, 0)
-        textAt("N", north.x, north.y, "#f5f7fa", size * 0.072)
+        function worldLabel(label, at, color, pixels) {
+            // Clip each visible face at the label's depth. Reversed paths cut holes in the text mask.
+            ctx.save()
+            ctx.beginPath()
+            ctx.rect(0, 0, width, height)
+            for (const polygon of visibleFaces) {
+                const nearer = []
+                let a = polygon[0]
+                for (let i = polygon.length - 1; i >= 0; --i) {
+                    const b = polygon[i]
+                    if ((a.z > at.z) !== (b.z > at.z)) {
+                        const t = (at.z - a.z) / (b.z - a.z)
+                        nearer.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) })
+                    }
+                    if (b.z > at.z) nearer.push(b)
+                    a = b
+                }
+                if (nearer.length < 3) continue
+                ctx.moveTo(nearer[0].x, nearer[0].y)
+                for (let i = 1; i < nearer.length; ++i) ctx.lineTo(nearer[i].x, nearer[i].y)
+                ctx.closePath()
+            }
+            ctx.clip()
+            textAt(label, at.x, at.y, color, pixels)
+            ctx.restore()
+        }
+        worldLabel("N", project(0, 0.87, 0), "#f5f7fa", size * 0.072)
         // Optional QGC direction cues lie on the same horizontal plane as the cardinal marks.
         if (live) {
             for (const cue of [[homeDeg,"L","#ffffff"], [courseDeg,"▴","#68cfff"], [waypointDeg,"◆","#6ee3ab"]]) {
                 if (!isFinite(cue[0])) continue
                 const a = cue[0] * rad
                 const at = project(0.69 * Math.sin(a), 0.69 * Math.cos(a), 0)
-                textAt(cue[1], at.x, at.y, cue[2], size * 0.075)
+                worldLabel(cue[1], at, cue[2], size * 0.075)
             }
         }
         // North is twelve o'clock on the fixed bezel, independent of pitch, roll and nose-up view.
