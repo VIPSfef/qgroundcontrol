@@ -51,10 +51,30 @@ Item {
         color:  qgcPal.window
 
         QGCCompassWidget {
+            visible:                    control.usedByMultipleVehicleList
             size:                       parent.width - compassBorder
             vehicle:                    control.vehicle
             usedByMultipleVehicleList:  control.usedByMultipleVehicleList
             anchors.centerIn:           parent
+        }
+
+        SpatialCompass {
+            anchors.centerIn: parent
+            width: parent.width - compassBorder
+            height: width
+            visible: !control.usedByMultipleVehicleList
+            readonly property var currentVehicle: visible ? control.vehicle : null
+            readonly property var settings: QGroundControl.settingsManager.flyViewSettings
+            readonly property bool showCues: settings.showAdditionalIndicatorsCompass.value && !!currentVehicle
+            valid: !!currentVehicle && !currentVehicle.vehicleLinkManager.communicationLost
+            headingDeg: currentVehicle ? currentVehicle.heading.rawValue : NaN
+            pitchDeg: currentVehicle ? currentVehicle.pitch.rawValue : NaN
+            rollDeg: currentVehicle ? currentVehicle.roll.rawValue : NaN
+            noseUp: settings.lockNoseUpCompass.value
+            homeDeg: showCues ? currentVehicle.headingToHome.rawValue : NaN
+            waypointDeg: showCues ? currentVehicle.headingToNextWP.rawValue : NaN
+            courseDeg: showCues && currentVehicle.groundSpeed.rawValue >= 0.5
+                       ? currentVehicle.gps.courseOverGround.rawValue : NaN
         }
     }
 }

@@ -37,6 +37,7 @@ qt_add_qml_module(FlightMapModule
         Widgets/QGCAttitudeWidget.qml
         Widgets/QGCCompassWidget.qml
         Widgets/QGCPitchIndicator.qml
+        Widgets/SpatialCompass.qml
         Widgets/VerticalCompassAttitude.qml
         FlightMap.qml
         MapScale.qml
