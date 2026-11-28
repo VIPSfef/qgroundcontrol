@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+      - spatial-compass
       - 'Stable*'
     tags:
       - 'v*'
@@ -61,6 +62,7 @@ jobs:
       - name: Build matrix
         id: build
         env:
+          LINUX_ONLY: ${{ github.ref == 'refs/heads/spatial-compass' && '1' || '0' }}
           IS_PR: ${{ github.event_name == 'pull_request' && '1' || '0' }}
         run: python3 .github/scripts/android_matrix.py
 
@@ -90,14 +92,14 @@ jobs:
 
     env:
       BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
-      PACKAGE: QGroundControl
+      PACKAGE: HyRUS-Ground-Station-Android
       QT_ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/deploy/android/android_release.keystore
       QT_ANDROID_KEYSTORE_ALIAS: QGCAndroidKeyStore
       QT_ANDROID_KEYSTORE_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       QT_ANDROID_KEYSTORE_KEY_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       QT_ANDROID_ABIS: >-
         ${{ matrix.emulator && 'x86_64'
-          || (matrix.primary && github.event_name != 'pull_request' && github.event_name != 'pull_request_target') && 'arm64-v8a;armeabi-v7a'
+          || (matrix.primary && github.ref != 'refs/heads/spatial-compass' && github.event_name != 'pull_request' && github.event_name != 'pull_request_target') && 'arm64-v8a;armeabi-v7a'
           || 'arm64-v8a' }}
       HAS_PLAYSTORE_SECRET: ${{ secrets.GOOGLE_SERVICE_ACCOUNT != '' }}
 
@@ -172,6 +174,7 @@ jobs:
           build-dir: ${{ runner.temp }}/build
           build-type: ${{ env.BUILD_TYPE }}
           use-qt-cmake: 'false'
+          stable: ${{ (github.ref_type == 'tag' || contains(github.ref, 'Stable') || github.ref == 'refs/heads/spatial-compass') && 'true' || 'false' }}
           extra-args: >-
             -DCMAKE_WARN_DEPRECATED=FALSE
             -DCMAKE_TOOLCHAIN_FILE=${{ steps.setup.outputs.target_qt_root_dir }}/lib/cmake/Qt6/qt.toolchain.cmake
@@ -252,7 +255,7 @@ jobs:
         uses: ./.github/actions/android-emulator-test
         with:
           apk-path: ${{ runner.temp }}/build/${{ env.PACKAGE }}.apk
-          package: org.mavlink.qgroundcontrol
+          package: io.github.vipsfef.hyrusgroundstation
           android-platform: ${{ steps.setup.outputs.android_platform }}
           qt-version: ${{ steps.setup.outputs.qt_version }}
           ndk-version: ${{ steps.setup.outputs.android_ndk_full_version }}

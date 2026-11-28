@@ -182,7 +182,6 @@ target_compile_definitions(${CMAKE_PROJECT_NAME}
 set_target_properties(${CMAKE_PROJECT_NAME}
     PROPERTIES
         QT_RESOURCE_PREFIX "/qml"
-        OUTPUT_NAME "${QGC_APP_NAME}"
 )
 
 # Helper STATIC libs declare their own tailored PCH; REUSE_FROM is impractical

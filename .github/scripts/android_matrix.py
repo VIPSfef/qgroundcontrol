@@ -73,7 +73,9 @@ LINUX_EMULATOR_JOB: Leg = {
 }
 
 
-def build_matrix(is_pr: bool) -> list[Leg]:
+def build_matrix(is_pr: bool, linux_only: bool = False) -> list[Leg]:
+    if linux_only:
+        return [LINUX_JOB, LINUX_EMULATOR_JOB]
     """Return the matrix include-list for the given event type."""
     legs = [LINUX_JOB, MAC_JOB, WINDOWS_JOB, LINUX_EMULATOR_JOB]
     if is_pr:
@@ -88,9 +90,10 @@ def main(argv: list[str] | None = None) -> int:
         default=os.environ.get("IS_PR", "0"),
         help="'1'/'true' for PR builds (default from $IS_PR)",
     )
+    parser.add_argument("--linux-only", default=os.environ.get("LINUX_ONLY", "0"), help="'1' or 'true' for Linux-hosted builds only")
     args = parser.parse_args(argv)
 
-    include = build_matrix(parse_bool(args.is_pr))
+    include = build_matrix(parse_bool(args.is_pr), parse_bool(args.linux_only))
     serialized = json.dumps(include, separators=(",", ":"))
     write_github_output({"include": serialized})
     print(f"include={serialized}")
