@@ -21,7 +21,7 @@ Canvas {
 
     // Shading between the nose and its bearing on the equator.
     readonly property color projectionColor: "#60cde4"
-    readonly property real projectionFillOpacity: 0.55
+    property real projectionFillOpacity: 0.55
     // The flat belly carries two subtle seams. The upper facets have no painted edges.
     readonly property real undersideLineWidth: 0.0026
     readonly property real undersideLineOpacity: 0.30
@@ -46,6 +46,7 @@ Canvas {
     onHomeDegChanged: requestPaint()
     onWaypointDegChanged: requestPaint()
     onCourseDegChanged: requestPaint()
+    onProjectionFillOpacityChanged: requestPaint()
     onBezelTicksChanged: requestPaint()
     onHeadingMarkerColorChanged: requestPaint()
     onHeadingMarkerHalfWidthChanged: requestPaint()
@@ -91,14 +92,6 @@ Canvas {
             ctx.moveTo(cx - r, cy)
             ctx.bezierCurveTo(cx - r, cy + k * halfHeight, cx - k * r, cy + halfHeight, cx, cy + halfHeight)
             ctx.bezierCurveTo(cx + k * r, cy + halfHeight, cx + r, cy + k * halfHeight, cx + r, cy)
-            for (const direction of [[1, 0], [-1, 0], [0, -1]]) {
-                const e = direction[0], n = direction[1]
-                const edge = project(e, n, 0)
-                if ((edge.z >= 0) !== front) continue
-                const inner = project(e * 0.83, n * 0.83, 0)
-                ctx.moveTo(inner.x, inner.y)
-                ctx.lineTo(edge.x, edge.y)
-            }
             ctx.strokeStyle = front ? "#90a0af" : "#586a7a"
             ctx.lineWidth = Math.max(0.65, size * 0.0035)
             ctx.stroke()
@@ -125,9 +118,59 @@ Canvas {
         ctx.lineWidth = Math.max(1, size * 0.008)
         ctx.stroke()
         equator(false)
-        equator(true)
 
         const visibleFaces = []
+        // Under orthographic projection, depth varies linearly across every flat surface.
+        // Subtract only the portions of the opaque faces that lie nearer than the item being drawn.
+        function clipBehindFaces(origin, dzdx, dzdy) {
+            function depthDifference(point) {
+                return point.z - origin.z - (point.x - origin.x) * dzdx - (point.y - origin.y) * dzdy - 1e-8
+            }
+            ctx.beginPath()
+            ctx.rect(0, 0, width, height)
+            for (const polygon of visibleFaces) {
+                const nearer = []
+                let a = polygon[0], da = depthDifference(a)
+                for (let i = polygon.length - 1; i >= 0; --i) {
+                    const b = polygon[i], db = depthDifference(b)
+                    if ((da > 0) !== (db > 0)) {
+                        const t = da / (da - db)
+                        nearer.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) })
+                    }
+                    if (db > 0) nearer.push(b)
+                    a = b
+                    da = db
+                }
+                if (nearer.length < 3) continue
+                ctx.moveTo(nearer[0].x, nearer[0].y)
+                for (let i = 1; i < nearer.length; ++i) ctx.lineTo(nearer[i].x, nearer[i].y)
+                ctx.closePath()
+            }
+            ctx.clip()
+        }
+        function depthLine(a, b, color, opacity, strokeWidth) {
+            const dx = b.x - a.x, dy = b.y - a.y
+            const lengthSquared = dx * dx + dy * dy
+            if (lengthSquared < 0.01) return
+            const slope = (b.z - a.z) / lengthSquared
+            ctx.save()
+            clipBehindFaces(a, dx * slope, dy * slope)
+            ctx.beginPath()
+            ctx.moveTo(a.x, a.y)
+            ctx.lineTo(b.x, b.y)
+            ctx.strokeStyle = color
+            ctx.lineWidth = strokeWidth
+            ctx.globalAlpha = opacity
+            ctx.stroke()
+            ctx.restore()
+        }
+        function groundTicks() {
+            for (const direction of [[1, 0], [-1, 0], [0, -1]]) {
+                const e = direction[0], n = direction[1]
+                const inner = project(0.83 * e, 0.83 * n, 0), edge = project(e, n, 0)
+                depthLine(inner, edge, edge.z >= 0 ? "#90a0af" : "#586a7a", 1, Math.max(0.65, size * 0.0035))
+            }
+        }
         if (live) {
             const h = headingDeg * rad, p = pitchDeg * rad, b = rollDeg * rad
             const sh = Math.sin(h), ch = Math.cos(h), sp = Math.sin(p), cp = Math.cos(p)
@@ -189,14 +232,24 @@ Canvas {
                 ctx.restore()
             }
 
-            // Keep the bearing guide visible over the belly. Upper facets occlude it.
+            face([left, tip, top], "#edf4fa", true)
+            face([tip, right, top], "#bed5e5", true)
+            face([right, tail, top], "#8ba5b9", true)
+            face([tail, left, top], "#a9bdca", true)
+
+            const origin = {x: cx, y: cy, z: 0}
+            // The camera is above the ground plane. A guide above that plane tints its ticks.
+            if (sp >= 0) groundTicks()
             // The floor edge has constant opacity. A gradient normal to it reaches full strength at the tip.
             const dx = rim.x - cx, dy = rim.y - cy
+            const tx = tip.x - cx, ty = tip.y - cy
             const floorLength = Math.hypot(dx, dy)
             const nx = -dy / floorLength, ny = dx / floorLength
-            const heightOnScreen = (tip.x - rim.x) * nx + (tip.y - rim.y) * ny
-            ctx.save()
+            const det = dx * ty - dy * tx
+            const heightOnScreen = det / floorLength
             if (Math.abs(heightOnScreen) > 0.5) {
+                ctx.save()
+                clipBehindFaces(origin, (rim.z * ty - tip.z * dy) / det, (dx * tip.z - tx * rim.z) / det)
                 const wash = ctx.createLinearGradient(rim.x, rim.y, rim.x + nx * heightOnScreen,
                                                        rim.y + ny * heightOnScreen)
                 const color = projectionColor
@@ -211,49 +264,20 @@ Canvas {
                 ctx.lineTo(tip.x, tip.y)
                 ctx.closePath()
                 ctx.fill()
+                ctx.restore()
             }
-            ctx.strokeStyle = projectionColor
-            ctx.lineWidth = Math.max(0.8, size * 0.0045)
-            ctx.beginPath()
-            ctx.moveTo(cx, cy)
-            ctx.lineTo(rim.x, rim.y)
-            ctx.globalAlpha = 0.48
-            ctx.stroke()
-            ctx.beginPath()
-            ctx.moveTo(rim.x, rim.y)
-            ctx.lineTo(tip.x, tip.y)
-            ctx.globalAlpha = 0.88
-            ctx.stroke()
-            ctx.restore()
-
-            face([left, tip, top], "#edf4fa", true)
-            face([tip, right, top], "#bed5e5", true)
-            face([right, tail, top], "#8ba5b9", true)
-            face([tail, left, top], "#a9bdca", true)
+            const guideWidth = Math.max(0.8, size * 0.0045)
+            depthLine(origin, rim, projectionColor, 0.48, guideWidth)
+            depthLine(rim, tip, projectionColor, 0.88, guideWidth)
+            if (sp < 0) groundTicks()
+        } else {
+            groundTicks()
         }
+        // All geometry is inside the sphere, so the near semicircle is at its front surface.
+        equator(true)
         function worldLabel(label, at, color, pixels) {
-            // Clip each visible face at the label's depth. Reversed paths cut holes in the text mask.
             ctx.save()
-            ctx.beginPath()
-            ctx.rect(0, 0, width, height)
-            for (const polygon of visibleFaces) {
-                const nearer = []
-                let a = polygon[0]
-                for (let i = polygon.length - 1; i >= 0; --i) {
-                    const b = polygon[i]
-                    if ((a.z > at.z) !== (b.z > at.z)) {
-                        const t = (at.z - a.z) / (b.z - a.z)
-                        nearer.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) })
-                    }
-                    if (b.z > at.z) nearer.push(b)
-                    a = b
-                }
-                if (nearer.length < 3) continue
-                ctx.moveTo(nearer[0].x, nearer[0].y)
-                for (let i = 1; i < nearer.length; ++i) ctx.lineTo(nearer[i].x, nearer[i].y)
-                ctx.closePath()
-            }
-            ctx.clip()
+            clipBehindFaces(at, 0, 0)
             textAt(label, at.x, at.y, color, pixels)
             ctx.restore()
         }
