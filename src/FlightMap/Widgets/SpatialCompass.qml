@@ -140,10 +140,20 @@ Canvas {
                                ch * cp * fwd - sh * rightLevel - ch * sp * upLevel,
                                sp * fwd + cp * upLevel)
             }
-            function face(points, color) {
+            function face(points, color, shade) {
                 const a = points[0], b = points[1], c = points[2]
                 // The convex solid has no overlapping front faces under orthographic projection.
-                if ((b.x-a.x)*(c.y-a.y) - (b.y-a.y)*(c.x-a.x) <= 0) return false
+                const ux = (b.x - a.x) / r, uy = (b.y - a.y) / r
+                const vx = (c.x - a.x) / r, vy = (c.y - a.y) / r
+                const nz = ux * vy - uy * vx
+                if (nz <= 0) return false
+                if (shade) {
+                    // A fixed light above and to the left reveals rotation without changing the mesh.
+                    const uz = b.z - a.z, vz = c.z - a.z
+                    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz
+                    const incidence = (-0.59 * nx - 0.57 * ny + 0.57 * nz) / Math.hypot(nx, ny, nz)
+                    color = Qt.darker(color, 1 / (0.82 + 0.18 * incidence))
+                }
                 ctx.beginPath()
                 ctx.moveTo(a.x, a.y)
                 for (let i = 1; i < points.length; ++i) ctx.lineTo(points[i].x, points[i].y)
@@ -196,7 +206,7 @@ Canvas {
             const tail = vertex(-0.70, 0, 0)
             const left = vertex(-0.38, -0.22, 0), right = vertex(-0.38, 0.22, 0)
             const top = vertex(-0.28, 0, 0.18)
-            if (face([tip, left, tail, right], "#c19879")) {
+            if (face([tip, left, tail, right], "#c19879", false)) {
                 // face() leaves the belly path current; keep its outline and seams inside that face.
                 ctx.save()
                 ctx.clip()
@@ -214,10 +224,10 @@ Canvas {
                 ctx.stroke()
                 ctx.restore()
             }
-            face([left, tip, top], "#edf4fa")
-            face([tip, right, top], "#bed5e5")
-            face([right, tail, top], "#8ba5b9")
-            face([tail, left, top], "#a9bdca")
+            face([left, tip, top], "#edf4fa", true)
+            face([tip, right, top], "#bed5e5", true)
+            face([right, tail, top], "#8ba5b9", true)
+            face([tail, left, top], "#a9bdca", true)
         }
         function worldLabel(label, at, color, pixels) {
             // Clip each visible face at the label's depth. Reversed paths cut holes in the text mask.
