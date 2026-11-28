@@ -14,10 +14,14 @@ Canvas {
     // Bezel appearance. Sizes and positions below are fractions of the dial diameter.
     readonly property int bezelStepDegrees: 10
     readonly property color headingMarkerColor: "#ed4647"
-    readonly property real headingMarkerHalfWidth: 0.027
+    readonly property real headingMarkerHalfWidth: 0.02
     readonly property real headingTextScale: 0.073
     // Right/top anchor of the heading text, measured from the dial's top-left corner.
-    readonly property point headingTextAnchor: Qt.point(0.997, 0.007)
+    readonly property point headingTextAnchor: Qt.point(0.98, 0.89)
+
+    // North-east plane projection of the nose.
+    readonly property color projectionColor: "#60cde4"
+    readonly property real projectionFillOpacity: 0.55
 
     // Unit directions are constant even while telemetry changes.
     readonly property var bezelTicks: {
@@ -144,7 +148,56 @@ Canvas {
                 ctx.fill()
                 return true
             }
-            const tip = vertex(0.88, 0, 0)
+            const noseLength = 0.88
+            const northTip = noseLength * cp * ch, eastTip = noseLength * cp * sh
+            const foot = project(eastTip, northTip, 0)
+            const tip = project(eastTip, northTip, noseLength * sp)
+
+            // The floor edge has constant opacity. A gradient normal to it reaches full strength at the tip.
+            const dx = foot.x - cx, dy = foot.y - cy
+            const floorLength = Math.hypot(dx, dy)
+            const rise = tip.y - foot.y
+            ctx.save()
+            if (floorLength > 0.5 && Math.abs(rise) > 0.5) {
+                const nx = -dy / floorLength, ny = dx / floorLength
+                const heightOnScreen = rise * ny
+                if (Math.abs(heightOnScreen) > 0.5) {
+                    const wash = ctx.createLinearGradient(foot.x, foot.y, foot.x + nx * heightOnScreen,
+                                                           foot.y + ny * heightOnScreen)
+                    const color = projectionColor
+                    wash.addColorStop(0, Qt.rgba(color.r, color.g, color.b, 0.10))
+                    wash.addColorStop(0.55, Qt.rgba(color.r, color.g, color.b, 0.55))
+                    wash.addColorStop(1, color)
+                    ctx.globalAlpha = projectionFillOpacity
+                    ctx.fillStyle = wash
+                    ctx.beginPath()
+                    ctx.moveTo(cx, cy)
+                    ctx.lineTo(foot.x, foot.y)
+                    ctx.lineTo(tip.x, tip.y)
+                    ctx.closePath()
+                    ctx.fill()
+                }
+            }
+            ctx.strokeStyle = projectionColor
+            ctx.lineWidth = Math.max(0.8, size * 0.0045)
+            ctx.beginPath()
+            ctx.moveTo(cx, cy)
+            ctx.lineTo(foot.x, foot.y)
+            ctx.globalAlpha = 0.48
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(foot.x, foot.y)
+            ctx.lineTo(tip.x, tip.y)
+            ctx.globalAlpha = 0.88
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.arc(foot.x, foot.y, Math.max(1.6, size * 0.012), 0, Math.PI * 2)
+            ctx.globalAlpha = 1
+            ctx.fillStyle = "#182330"
+            ctx.fill()
+            ctx.stroke()
+            ctx.restore()
+
             const tail = vertex(-0.70, 0, 0)
             const left = vertex(-0.38, -0.22, 0), right = vertex(-0.38, 0.22, 0)
             const top = vertex(-0.28, 0, 0.18)
