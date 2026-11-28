@@ -38,7 +38,7 @@ RequestExecutionLevel admin
     ${EndIf}
 !macroend
 
-Name "${APPNAME}"
+Name "${APPDISPLAYNAME}"
 Var StartMenuFolder
 
 InstallDir "$PROGRAMFILES64\${APPNAME}"
@@ -49,7 +49,7 @@ SetCompressor /SOLID /FINAL lzma
 !define MUI_ICON "${INSTALLER_ICON}"
 !define MUI_UNICON "${INSTALLER_ICON}"
 
-!define MUI_STARTMENUPAGE_DEFAULTFOLDER "${APPNAME}"
+!define MUI_STARTMENUPAGE_DEFAULTFOLDER "${APPDISPLAYNAME}"
 !define MUI_STARTMENUPAGE_REGISTRY_ROOT HKLM
 !define MUI_STARTMENUPAGE_REGISTRY_KEY "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
 !define MUI_STARTMENUPAGE_REGISTRY_VALUENAME "StartMenuFolder"
@@ -106,7 +106,7 @@ doInstall:
 
     ; Create uninstaller and ARP data
     WriteUninstaller "$INSTDIR\${EXENAME}-Uninstall.exe"
-    WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "DisplayName"    "${APPNAME}"
+    WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "DisplayName"    "${APPDISPLAYNAME}"
     WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "UninstallString" "$\"$INSTDIR\${EXENAME}-Uninstall.exe$\""
     WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "DisplayIcon"     "$INSTDIR\bin\${EXENAME}.exe"
     WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "InstallLocation" "$INSTDIR"
@@ -137,8 +137,8 @@ Section "Uninstall"
     ; Remove files and shortcuts
     SetShellVarContext all
     RMDir /r /REBOOTOK "$INSTDIR"
-    Delete "$SMPROGRAMS\$StartMenuFolder\${APPNAME}.lnk"
-    Delete "$SMPROGRAMS\$StartMenuFolder\${APPNAME} (GPU Safe Mode).lnk"
+    Delete "$SMPROGRAMS\$StartMenuFolder\${APPDISPLAYNAME}.lnk"
+    Delete "$SMPROGRAMS\$StartMenuFolder\${APPDISPLAYNAME} (GPU Safe Mode).lnk"
     RMDir "$SMPROGRAMS\$StartMenuFolder"
     SetShellVarContext current
 
@@ -157,8 +157,8 @@ Section "Create Start Menu Shortcuts"
     SetShellVarContext all
     !insertmacro MUI_STARTMENU_WRITE_BEGIN Application
         CreateDirectory "$SMPROGRAMS\$StartMenuFolder"
-        CreateShortCut "$SMPROGRAMS\$StartMenuFolder\${APPNAME}.lnk" "$INSTDIR\bin\${EXENAME}.exe" "" "$INSTDIR\bin\${EXENAME}.exe" 0
-        CreateShortCut "$SMPROGRAMS\$StartMenuFolder\${APPNAME} (GPU Safe Mode).lnk" "$INSTDIR\bin\${EXENAME}.exe" "-swrast" "$INSTDIR\bin\${EXENAME}.exe" 0
-        !insertmacro DemoteShortCut "$SMPROGRAMS\$StartMenuFolder\${APPNAME} (GPU Safe Mode).lnk"
+        CreateShortCut "$SMPROGRAMS\$StartMenuFolder\${APPDISPLAYNAME}.lnk" "$INSTDIR\bin\${EXENAME}.exe" "" "$INSTDIR\bin\${EXENAME}.exe" 0
+        CreateShortCut "$SMPROGRAMS\$StartMenuFolder\${APPDISPLAYNAME} (GPU Safe Mode).lnk" "$INSTDIR\bin\${EXENAME}.exe" "-swrast" "$INSTDIR\bin\${EXENAME}.exe" 0
+        !insertmacro DemoteShortCut "$SMPROGRAMS\$StartMenuFolder\${APPDISPLAYNAME} (GPU Safe Mode).lnk"
     !insertmacro MUI_STARTMENU_WRITE_END
 SectionEnd

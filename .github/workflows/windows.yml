@@ -64,21 +64,21 @@ jobs:
             runs_on: ${{ github.repository_owner == 'mavlink' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('runs-on={0}/runner=windows-x64-builder', github.run_id) || 'windows-2022' }}
             host: windows
             arch: win64_msvc2022_64
-            package: VIPSfef-Rocket-Ground-Station-installer-AMD64
+            package: HyRUS-Ground-Station-installer-AMD64
             gstreamer: true
 
           - variant: arm64
             runs_on: windows-11-arm
             host: windows_arm64
             arch: win64_msvc2022_arm64
-            package: VIPSfef-Rocket-Ground-Station-installer-ARM64
+            package: HyRUS-Ground-Station-installer-ARM64
             gstreamer: true
 
           - variant: arm64-cross
             runs_on: ${{ github.repository_owner == 'mavlink' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('runs-on={0}/runner=windows-x64-builder', github.run_id) || 'windows-2022' }}
             host: windows
             arch: win64_msvc2022_arm64_cross_compiled
-            package: VIPSfef-Rocket-Ground-Station-installer-AMD64-ARM64
+            package: HyRUS-Ground-Station-installer-AMD64-ARM64
             gstreamer: false
 
     defaults:
@@ -197,6 +197,7 @@ jobs:
             exit 1
           }
           $appName = 'VIPSfef Rocket Ground Station'
+          $displayName = 'HyRUS Ground Station'
           $installDir = Join-Path $env:ProgramFiles $appName
           Write-Host "Installing $($installerExe.Name) to $installDir"
           $install = Start-Process $installerExe.FullName -ArgumentList '/S' -Wait -PassThru
@@ -208,9 +209,9 @@ jobs:
             exit 1
           }
           $installed = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$appName"
-          if ($installed.DisplayName -ne $appName -or $installed.InstallLocation -ne $installDir) { throw 'Incorrect Windows registration' }
+          if ($installed.DisplayName -ne $displayName -or $installed.InstallLocation -ne $installDir) { throw 'Incorrect Windows registration' }
           if ((Get-Item $binary).VersionInfo.ProductName -ne $appName) { throw 'Incorrect executable product name' }
-          $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) "$appName\$appName.lnk"
+          $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) "$displayName\$displayName.lnk"
           if ((New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath -ne $binary) { throw 'Incorrect Start menu shortcut' }
           "binary=$binary" >> $env:GITHUB_OUTPUT
           $expectGstreamer = "${{ matrix.gstreamer }}" -eq "true"
@@ -266,6 +267,8 @@ jobs:
           $uninstaller = (Get-ItemProperty "$base\$name").UninstallString.Trim('"')
           $remove = Start-Process $uninstaller -ArgumentList '/S' -Wait -PassThru
           if ($remove.ExitCode -ne 0 -or (Test-Path "$base\$name")) { throw 'Rocket uninstall failed' }
+          $shortcut = Join-Path ([Environment]::GetFolderPath("CommonPrograms")) "HyRUS Ground Station\HyRUS Ground Station.lnk"
+          if (Test-Path -LiteralPath $shortcut) { throw "HyRUS shortcut remained after uninstall" }
           Assert-StockInstall
 
       - name: Attest and Upload

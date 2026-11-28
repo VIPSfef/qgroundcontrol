@@ -103,6 +103,7 @@ project(${QGC_APP_NAME}
 # Keep the upstream CMake/QML target name while giving the Windows product its own identity.
 if(WIN32)
     set(QGC_APP_NAME "VIPSfef Rocket Ground Station")
+    set(QGC_WINDOWS_DISPLAY_NAME "HyRUS Ground Station")
     set(QGC_ORG_NAME "VIPSfef")
     set(QGC_ORG_DOMAIN "vipsfef.github.io")
     set(QGC_PACKAGE_NAME "io.github.vipsfef.rocketgroundstation")
