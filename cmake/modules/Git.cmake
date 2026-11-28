@@ -19,11 +19,6 @@ if(NOT GIT_FOUND OR NOT EXISTS "${CMAKE_SOURCE_DIR}/.git")
     set(QGC_APP_VERSION_PATCH "0")
     set(QGC_APP_VERSION_DEV "0")
     string(TIMESTAMP QGC_APP_DATE "%Y-%m-%dT%H:%M:%S%z" UTC)
-    configure_file(
-        "${CMAKE_SOURCE_DIR}/src/qgc_version.h.in"
-        "${CMAKE_BINARY_DIR}/qgc_version.h"
-        @ONLY
-    )
     return()
 endif()
 
@@ -165,12 +160,3 @@ else()
     set(QGC_APP_VERSION_PATCH "0")
 endif()
 # cmake_print_variables(QGC_APP_VERSION QGC_APP_VERSION_MAJOR QGC_APP_VERSION_MINOR QGC_APP_VERSION_PATCH)
-
-# ----------------------------------------------------------------------------
-# Generate Version Header
-# ----------------------------------------------------------------------------
-configure_file(
-    "${CMAKE_SOURCE_DIR}/src/qgc_version.h.in"
-    "${CMAKE_BINARY_DIR}/qgc_version.h"
-    @ONLY
-)

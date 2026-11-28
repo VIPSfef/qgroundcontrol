@@ -100,6 +100,15 @@ project(${QGC_APP_NAME}
     LANGUAGES C CXX
 )
 
+# Keep the upstream CMake/QML target name while giving the Windows product its own identity.
+if(WIN32)
+    set(QGC_APP_NAME "VIPSfef Rocket Ground Station")
+    set(QGC_ORG_NAME "VIPSfef")
+    set(QGC_ORG_DOMAIN "vipsfef.github.io")
+    set(QGC_PACKAGE_NAME "io.github.vipsfef.rocketgroundstation")
+endif()
+configure_file(src/qgc_version.h.in qgc_version.h @ONLY)
+
 # ============================================================================
 # CMake & Build System Configuration
 # ============================================================================

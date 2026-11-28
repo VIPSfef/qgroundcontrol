@@ -64,21 +64,21 @@ jobs:
             runs_on: ${{ github.repository_owner == 'mavlink' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('runs-on={0}/runner=windows-x64-builder', github.run_id) || 'windows-2022' }}
             host: windows
             arch: win64_msvc2022_64
-            package: QGroundControl-installer-AMD64
+            package: VIPSfef-Rocket-Ground-Station-installer-AMD64
             gstreamer: true
 
           - variant: arm64
             runs_on: windows-11-arm
             host: windows_arm64
             arch: win64_msvc2022_arm64
-            package: QGroundControl-installer-ARM64
+            package: VIPSfef-Rocket-Ground-Station-installer-ARM64
             gstreamer: true
 
           - variant: arm64-cross
             runs_on: ${{ github.repository_owner == 'mavlink' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('runs-on={0}/runner=windows-x64-builder', github.run_id) || 'windows-2022' }}
             host: windows
             arch: win64_msvc2022_arm64_cross_compiled
-            package: QGroundControl-installer-AMD64-ARM64
+            package: VIPSfef-Rocket-Ground-Station-installer-AMD64-ARM64
             gstreamer: false
 
     defaults:
@@ -127,6 +127,7 @@ jobs:
         with:
           build-dir: ${{ runner.temp }}/build
           build-type: ${{ matrix.build_type }}
+          stable: 'true'
           extra-args: >-
             -DQGC_ENABLE_GST_VIDEOSTREAMING=${{ matrix.gstreamer && 'ON' || 'OFF' }}
             ${{ matrix.arch == 'win64_msvc2022_arm64_cross_compiled' && format('-DQT_HOST_PATH={0}', steps.build-setup.outputs.host_qt_root_dir) || '' }}
@@ -159,7 +160,7 @@ jobs:
         if: matrix.build_type == 'Release' && matrix.arch != 'win64_msvc2022_arm64_cross_compiled'
         uses: ./.github/actions/verify-executable
         with:
-          binary-path: ${{ runner.temp }}/build/${{ matrix.build_type }}/QGroundControl.exe
+          binary-path: ${{ runner.temp }}/build/${{ matrix.build_type }}/VIPSfef Rocket Ground Station.exe
           type: exe
           build-dir: ${{ runner.temp }}/build
 
@@ -169,7 +170,20 @@ jobs:
           build-dir: ${{ runner.temp }}\build
           build-type: ${{ matrix.build_type }}
 
+      - name: Install official QGroundControl 5.1.5 for coexistence test
+        if: matrix.build_type == 'Release' && matrix.variant == 'amd64'
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'official-QGC.exe'
+          Invoke-WebRequest 'https://github.com/mavlink/qgroundcontrol/releases/download/v5.1.5/QGroundControl-installer-AMD64.exe' -OutFile $setup
+          if ((Get-FileHash $setup).Hash -ne '5c3435932446461f5bee5b6d2fe9ef977ca9b471eeb894e26e6b9209f09d0374') { throw 'Official installer digest mismatch' }
+          $install = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Official install failed: $($install.ExitCode)" }
+          $stock = Join-Path $env:ProgramFiles 'QGroundControl\bin\QGroundControl.exe'
+          "STOCK_QGC_SHA256=$((Get-FileHash $stock).Hash)" >> $env:GITHUB_ENV
+
       - name: Install and verify installer
+        id: rocket-install
         if: matrix.build_type == 'Release' && matrix.arch != 'win64_msvc2022_arm64_cross_compiled'
         shell: pwsh
         run: |
@@ -179,15 +193,23 @@ jobs:
             Write-Error "Installer .exe not found in $buildDir"
             exit 1
           }
-          $installDir = "${{ runner.temp }}\qgc-install-test"
+          $appName = 'VIPSfef Rocket Ground Station'
+          $installDir = Join-Path $env:ProgramFiles $appName
           Write-Host "Installing $($installerExe.Name) to $installDir"
-          Start-Process -FilePath $installerExe.FullName -ArgumentList "/S", "/D=$installDir" -Wait -NoNewWindow
-          $binary = Join-Path $installDir "bin\QGroundControl.exe"
+          $install = Start-Process $installerExe.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Rocket install failed: $($install.ExitCode)" }
+          $binary = Join-Path $installDir "bin\$appName.exe"
           if (-not (Test-Path $binary)) {
-            Write-Error "QGroundControl.exe not found at $binary after install"
+            Write-Error "Windows executable not found at $binary after install"
             Get-ChildItem -Path $installDir -Recurse | Select-Object FullName
             exit 1
           }
+          $installed = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$appName"
+          if ($installed.DisplayName -ne $appName -or $installed.InstallLocation -ne $installDir) { throw 'Incorrect Windows registration' }
+          if ((Get-Item $binary).VersionInfo.ProductName -ne $appName) { throw 'Incorrect executable product name' }
+          $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) "$appName\$appName.lnk"
+          if ((New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath -ne $binary) { throw 'Incorrect Start menu shortcut' }
+          "binary=$binary" >> $env:GITHUB_OUTPUT
           $expectGstreamer = "${{ matrix.gstreamer }}" -eq "true"
           $pluginDir = Join-Path $installDir "lib\gstreamer-1.0"
           if (-not $expectGstreamer) {
@@ -220,8 +242,27 @@ jobs:
         env:
           PATH: ${{ env.QGC_VERIFY_INSTALLED_PATH || env.PATH }}
         with:
-          binary-path: ${{ runner.temp }}\qgc-install-test\bin\QGroundControl.exe
+          binary-path: ${{ steps.rocket-install.outputs.binary }}
           type: exe
+
+      - name: Verify official QGC survives rocket app installation and removal
+        if: matrix.build_type == 'Release' && matrix.variant == 'amd64'
+        shell: pwsh
+        run: |
+          $base = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+          $name = 'VIPSfef Rocket Ground Station'
+          $stock = Join-Path $env:ProgramFiles 'QGroundControl\bin\QGroundControl.exe'
+          function Assert-StockInstall {
+            if ((Get-FileHash $stock).Hash -ne $env:STOCK_QGC_SHA256) { throw 'Official executable changed' }
+            if ((Get-ItemProperty "$base\QGroundControl").DisplayName -ne 'QGroundControl') { throw 'Official uninstall entry changed' }
+            $link = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'QGroundControl\QGroundControl.lnk'
+            if ((New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath -ne $stock) { throw 'Official shortcut changed' }
+          }
+          Assert-StockInstall
+          $uninstaller = (Get-ItemProperty "$base\$name").UninstallString.Trim('"')
+          $remove = Start-Process $uninstaller -ArgumentList '/S' -Wait -PassThru
+          if ($remove.ExitCode -ne 0 -or (Test-Path "$base\$name")) { throw 'Rocket uninstall failed' }
+          Assert-StockInstall
 
       - name: Attest and Upload
         if: matrix.build_type == 'Release'

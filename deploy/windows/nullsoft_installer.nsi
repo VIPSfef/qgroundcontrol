@@ -49,6 +49,10 @@ SetCompressor /SOLID /FINAL lzma
 !define MUI_ICON "${INSTALLER_ICON}"
 !define MUI_UNICON "${INSTALLER_ICON}"
 
+!define MUI_STARTMENUPAGE_DEFAULTFOLDER "${APPNAME}"
+!define MUI_STARTMENUPAGE_REGISTRY_ROOT HKLM
+!define MUI_STARTMENUPAGE_REGISTRY_KEY "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
+!define MUI_STARTMENUPAGE_REGISTRY_VALUENAME "StartMenuFolder"
 !insertmacro MUI_PAGE_STARTMENU Application $StartMenuFolder
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -133,11 +137,14 @@ Section "Uninstall"
     ; Remove files and shortcuts
     SetShellVarContext all
     RMDir /r /REBOOTOK "$INSTDIR"
-    RMDir /r /REBOOTOK "$SMPROGRAMS\$StartMenuFolder\"
+    Delete "$SMPROGRAMS\$StartMenuFolder\${APPNAME}.lnk"
+    Delete "$SMPROGRAMS\$StartMenuFolder\${APPNAME} (GPU Safe Mode).lnk"
+    RMDir "$SMPROGRAMS\$StartMenuFolder"
     SetShellVarContext current
 
     ${If} $R1 != 1
-        RMDir /r /REBOOTOK "$APPDATA\${ORGNAME}\"
+        Delete "$APPDATA\${ORGNAME}\${APPNAME}.ini"
+        RMDir "$APPDATA\${ORGNAME}"
     ${EndIf}
 
     ; Remove ARP + WER

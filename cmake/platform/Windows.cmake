@@ -28,16 +28,17 @@ endif()
 # ----------------------------------------------------------------------------
 # Windows Executable Configuration
 # ----------------------------------------------------------------------------
+set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME "${QGC_APP_NAME}")
 if(COMMAND _qt_internal_generate_win32_rc_file)
     set_target_properties(${CMAKE_PROJECT_NAME}
         PROPERTIES
             QT_TARGET_COMPANY_NAME "${QGC_ORG_NAME}"
-            QT_TARGET_DESCRIPTION "${CMAKE_PROJECT_NAME}"
+            QT_TARGET_DESCRIPTION "${QGC_APP_NAME}"
             QT_TARGET_VERSION "${CMAKE_PROJECT_VERSION}"
             QT_TARGET_COPYRIGHT "${QGC_APP_COPYRIGHT}"
-            QT_TARGET_PRODUCT_NAME "${CMAKE_PROJECT_NAME}"
+            QT_TARGET_PRODUCT_NAME "${QGC_APP_NAME}"
             # QT_TARGET_COMMENTS: ${QGC_QT_TARGET_COMMENTS}
-            # QT_TARGET_ORIGINAL_FILENAME: ${QGC_QT_TARGET_ORIGINAL_FILENAME}
+            QT_TARGET_ORIGINAL_FILENAME "${QGC_APP_NAME}.exe"
             # QT_TARGET_TRADEMARKS: ${QGC_QT_TARGET_TRADEMARKS}
             # QT_TARGET_INTERNALNAME: ${QGC_QT_TARGET_INTERNALNAME}
             QT_TARGET_RC_ICONS "${QGC_WINDOWS_ICON_PATH}"

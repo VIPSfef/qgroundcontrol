@@ -30,10 +30,11 @@ Canvas {
         const size = Math.min(width, height)
         if (size < 1) return
         const r = 0.40 * size
-        const cx = width / 2, cy = height / 2 - size * 0.05
+        const cx = width / 2, cy = height / 2
         const rad = Math.PI / 180
-        const live = valid && isFinite(headingDeg) && isFinite(pitchDeg) && isFinite(rollDeg)
-        const view = (noseUp && live ? headingDeg : 0) * rad
+        const hasHeading = valid && isFinite(headingDeg)
+        const live = hasHeading && isFinite(pitchDeg) && isFinite(rollDeg)
+        const view = (noseUp && hasHeading ? headingDeg : 0) * rad
         const cv = Math.cos(view), sv = Math.sin(view)
         const tilt = 24 * rad, ct = Math.cos(tilt), st = Math.sin(tilt)
         // East, north, up -> a fixed oblique view; depth increases toward the observer.
@@ -135,11 +136,8 @@ Canvas {
                 ctx.stroke()
             }
         }
-        for (const mark of [["N",0,0.87,0],
-                            ["UP",0,0,0.90], ["DOWN",0,0,-0.90]]) {
-            const at = project(mark[1], mark[2], mark[3])
-            textAt(mark[0], at.x, at.y, "#f5f7fa", size * 0.072)
-        }
+        const north = project(0, 0.87, 0)
+        textAt("N", north.x, north.y, "#f5f7fa", size * 0.072)
         // Optional QGC direction cues lie on the same horizontal plane as the cardinal marks.
         if (live) {
             for (const cue of [[homeDeg,"L","#ffffff"], [courseDeg,"▴","#68cfff"], [waypointDeg,"◆","#6ee3ab"]]) {
@@ -149,7 +147,34 @@ Canvas {
                 textAt(cue[1], at.x, at.y, cue[2], size * 0.075)
             }
         }
-        textAt(live ? ((Math.round(headingDeg) % 360 + 360) % 360) + "°" : "—",
-               cx, height / 2 + size * 0.425, "#e4edf4", size * 0.088)
+        // The lower pointer reads heading clockwise from north, independent of pitch, roll and nose-up view.
+        const readoutY = cy + r * 0.80
+        if (hasHeading) {
+            ctx.save()
+            ctx.translate(cx, readoutY)
+            ctx.rotate(headingDeg * rad)
+            ctx.beginPath()
+            ctx.moveTo(0, -size * 0.132)
+            ctx.lineTo(size * 0.060, -size * 0.030)
+            ctx.lineTo(size * 0.022, -size * 0.040)
+            ctx.lineTo(size * 0.022, size * 0.071)
+            ctx.lineTo(-size * 0.022, size * 0.071)
+            ctx.lineTo(-size * 0.022, -size * 0.040)
+            ctx.lineTo(-size * 0.060, -size * 0.030)
+            ctx.closePath()
+            ctx.fillStyle = "#65adcb"
+            ctx.fill()
+            ctx.restore()
+        }
+        const degrees = hasHeading ? ((Math.round(headingDeg) % 360 + 360) % 360) + "°" : "—"
+        ctx.font = "bold " + Math.round(size * 0.080) + "px sans-serif"
+        ctx.textAlign = "center"
+        ctx.textBaseline = "middle"
+        ctx.lineJoin = "round"
+        ctx.strokeStyle = "#14202b"
+        ctx.lineWidth = Math.max(1.6, size * 0.013)
+        ctx.strokeText(degrees, cx, readoutY)
+        ctx.fillStyle = "#ffffff"
+        ctx.fillText(degrees, cx, readoutY)
     }
 }

@@ -9,6 +9,7 @@ message(STATUS "QGC: Creating Windows NSIS Installer")
 # Validate Required Variables
 # ----------------------------------------------------------------------------
 foreach(p IN ITEMS
+    QGC_APP_NAME
     QGC_WINDOWS_ICON_PATH
     QGC_WINDOWS_INSTALL_HEADER_PATH
     QGC_WINDOWS_INSTALLER_SCRIPT
@@ -48,8 +49,8 @@ set(_nsis_args
     /NOCD
     /INPUTCHARSET UTF8
     /V4
-    "/DAPPNAME=${CMAKE_PROJECT_NAME}"
-    "/DEXENAME=${CMAKE_PROJECT_NAME}"
+    "/DAPPNAME=${QGC_APP_NAME}"
+    "/DEXENAME=${QGC_APP_NAME}"
     "/DORGNAME=${QGC_ORG_NAME}"
     "/DDESTDIR=${QGC_PAYLOAD_DIR}"
 )

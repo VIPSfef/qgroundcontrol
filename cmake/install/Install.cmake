@@ -208,13 +208,14 @@ elseif(LINUX)
 # ----------------------------------------------------------------------------
 elseif(WIN32)
     # Pass variables to Windows installer creation script
+    string(REPLACE " " "-" _win_package_name "${QGC_APP_NAME}")
     if(CMAKE_CROSSCOMPILING)
-        set(_win_installer_out "${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}-installer-${CMAKE_HOST_SYSTEM_PROCESSOR}-${CMAKE_SYSTEM_PROCESSOR}.exe")
+        set(_win_installer_out "${CMAKE_BINARY_DIR}/${_win_package_name}-installer-${CMAKE_HOST_SYSTEM_PROCESSOR}-${CMAKE_SYSTEM_PROCESSOR}.exe")
     else()
-        set(_win_installer_out "${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}-installer-${CMAKE_SYSTEM_PROCESSOR}.exe")
+        set(_win_installer_out "${CMAKE_BINARY_DIR}/${_win_package_name}-installer-${CMAKE_SYSTEM_PROCESSOR}.exe")
     endif()
     install(CODE "
-        set(CMAKE_PROJECT_NAME \"${CMAKE_PROJECT_NAME}\")
+        set(QGC_APP_NAME \"${QGC_APP_NAME}\")
         set(CMAKE_PROJECT_VERSION \"${CMAKE_PROJECT_VERSION}\")
         set(QGC_ORG_NAME \"${QGC_ORG_NAME}\")
         set(QGC_WINDOWS_ICON_PATH \"${QGC_WINDOWS_ICON_PATH}\")
