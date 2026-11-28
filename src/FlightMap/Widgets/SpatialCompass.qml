@@ -11,6 +11,26 @@ Canvas {
     property real waypointDeg: NaN
     property real courseDeg: NaN
 
+    // Bezel appearance. Sizes and positions below are fractions of the dial diameter.
+    readonly property int bezelStepDegrees: 10
+    readonly property color headingMarkerColor: "#ed4647"
+    readonly property real headingMarkerHalfWidth: 0.027
+    readonly property real headingTextScale: 0.073
+    // Right/top anchor of the heading text, measured from the dial's top-left corner.
+    readonly property point headingTextAnchor: Qt.point(0.997, 0.007)
+
+    // Unit directions are constant even while telemetry changes.
+    readonly property var bezelTicks: {
+        const ticks = []
+        const step = Math.max(1, bezelStepDegrees)
+        for (let degrees = 0; degrees < 360; degrees += step) {
+            const radians = degrees * Math.PI / 180
+            ticks.push({ x: Math.sin(radians), y: -Math.cos(radians),
+                         inner: degrees % 90 === 0 ? 0.414 : degrees % 30 === 0 ? 0.430 : 0.453 })
+        }
+        return ticks
+    }
+
     onHeadingDegChanged: requestPaint()
     onPitchDegChanged: requestPaint()
     onRollDegChanged: requestPaint()
@@ -19,6 +39,11 @@ Canvas {
     onHomeDegChanged: requestPaint()
     onWaypointDegChanged: requestPaint()
     onCourseDegChanged: requestPaint()
+    onBezelTicksChanged: requestPaint()
+    onHeadingMarkerColorChanged: requestPaint()
+    onHeadingMarkerHalfWidthChanged: requestPaint()
+    onHeadingTextScaleChanged: requestPaint()
+    onHeadingTextAnchorChanged: requestPaint()
     onVisibleChanged: if (visible) requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
@@ -71,6 +96,20 @@ Canvas {
             ctx.lineWidth = Math.max(0.65, size * 0.0035)
             ctx.stroke()
         }
+        const outer = size * 0.490
+        ctx.beginPath()
+        ctx.arc(cx, cy, outer, 0, Math.PI * 2)
+        ctx.fillStyle = "#101317"
+        ctx.fill()
+        ctx.beginPath()
+        for (const tick of bezelTicks) {
+            ctx.moveTo(cx + size * tick.inner * tick.x, cy + size * tick.inner * tick.y)
+            ctx.lineTo(cx + size * 0.479 * tick.x, cy + size * 0.479 * tick.y)
+        }
+        ctx.strokeStyle = "#ccd3da"
+        ctx.lineWidth = Math.max(0.8, size * 0.005)
+        ctx.stroke()
+
         ctx.beginPath()
         ctx.arc(cx, cy, r, 0, Math.PI * 2)
         ctx.fillStyle = "#182330"
@@ -147,34 +186,37 @@ Canvas {
                 textAt(cue[1], at.x, at.y, cue[2], size * 0.075)
             }
         }
-        // The lower pointer reads heading clockwise from north, independent of pitch, roll and nose-up view.
-        const readoutY = cy + r * 0.80
+        // North is twelve o'clock on the fixed bezel, independent of pitch, roll and nose-up view.
         if (hasHeading) {
             ctx.save()
-            ctx.translate(cx, readoutY)
+            ctx.translate(cx, cy)
             ctx.rotate(headingDeg * rad)
             ctx.beginPath()
-            ctx.moveTo(0, -size * 0.132)
-            ctx.lineTo(size * 0.060, -size * 0.030)
-            ctx.lineTo(size * 0.022, -size * 0.040)
-            ctx.lineTo(size * 0.022, size * 0.071)
-            ctx.lineTo(-size * 0.022, size * 0.071)
-            ctx.lineTo(-size * 0.022, -size * 0.040)
-            ctx.lineTo(-size * 0.060, -size * 0.030)
+            ctx.moveTo(-size * headingMarkerHalfWidth, -size * 0.480)
+            ctx.lineTo(size * headingMarkerHalfWidth, -size * 0.480)
+            ctx.lineTo(0, -size * 0.406)
             ctx.closePath()
-            ctx.fillStyle = "#65adcb"
+            ctx.fillStyle = headingMarkerColor
             ctx.fill()
+            ctx.beginPath()
+            ctx.moveTo(0, -size * 0.474)
+            ctx.lineTo(0, -size * 0.428)
+            ctx.strokeStyle = "#fff5ee"
+            ctx.lineWidth = Math.max(1, size * 0.007)
+            ctx.stroke()
             ctx.restore()
         }
         const degrees = hasHeading ? ((Math.round(headingDeg) % 360 + 360) % 360) + "°" : "—"
-        ctx.font = "bold " + Math.round(size * 0.080) + "px sans-serif"
-        ctx.textAlign = "center"
-        ctx.textBaseline = "middle"
+        ctx.font = "bold " + Math.round(size * headingTextScale) + "px sans-serif"
+        ctx.textAlign = "right"
+        ctx.textBaseline = "top"
         ctx.lineJoin = "round"
         ctx.strokeStyle = "#14202b"
         ctx.lineWidth = Math.max(1.6, size * 0.013)
-        ctx.strokeText(degrees, cx, readoutY)
+        const labelX = cx + size * (headingTextAnchor.x - 0.5)
+        const labelY = cy + size * (headingTextAnchor.y - 0.5)
+        ctx.strokeText(degrees, labelX, labelY)
         ctx.fillStyle = "#ffffff"
-        ctx.fillText(degrees, cx, readoutY)
+        ctx.fillText(degrees, labelX, labelY)
     }
 }
