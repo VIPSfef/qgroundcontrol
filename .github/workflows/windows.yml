@@ -205,8 +205,8 @@ jobs:
           if ("${{ matrix.variant }}" -eq "amd64") {
             $upgrade = Start-Process $installerExe.FullName -ArgumentList '/S' -Wait -PassThru
             if ($upgrade.ExitCode -ne 0) { throw "HyRUS upgrade failed: $($upgrade.ExitCode)" }
-            $session = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'
-            $pending = Get-ItemPropertyValue $session -Name PendingFileRenameOperations -ErrorAction SilentlyContinue
+            $session = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager'
+            $pending = [Microsoft.Win32.Registry]::GetValue($session, 'PendingFileRenameOperations', $null)
             if ($pending -like "*$installDir*") { throw "Upgrade queued removal of installed paths" }
           }
           $binary = Join-Path $installDir "bin\$appName.exe"
