@@ -181,6 +181,9 @@ jobs:
           if ($install.ExitCode -ne 0) { throw "Official install failed: $($install.ExitCode)" }
           $stock = Join-Path $env:ProgramFiles 'QGroundControl\bin\QGroundControl.exe'
           "STOCK_QGC_SHA256=$((Get-FileHash $stock).Hash)" >> $env:GITHUB_ENV
+          $link = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'QGroundControl\QGroundControl.lnk'
+          $linkHash = if (Test-Path -LiteralPath $link) { (Get-FileHash $link).Hash } else { 'absent' }
+          "STOCK_QGC_SHORTCUT_SHA256=$linkHash" >> $env:GITHUB_ENV
 
       - name: Install and verify installer
         id: rocket-install
@@ -256,7 +259,8 @@ jobs:
             if ((Get-FileHash $stock).Hash -ne $env:STOCK_QGC_SHA256) { throw 'Official executable changed' }
             if ((Get-ItemProperty "$base\QGroundControl").DisplayName -ne 'QGroundControl') { throw 'Official uninstall entry changed' }
             $link = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'QGroundControl\QGroundControl.lnk'
-            if ((New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath -ne $stock) { throw 'Official shortcut changed' }
+            $linkHash = if (Test-Path -LiteralPath $link) { (Get-FileHash $link).Hash } else { 'absent' }
+            if ($linkHash -ne $env:STOCK_QGC_SHORTCUT_SHA256) { throw 'Official shortcut changed' }
           }
           Assert-StockInstall
           $uninstaller = (Get-ItemProperty "$base\$name").UninstallString.Trim('"')

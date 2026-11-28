@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+      - spatial-compass
       - 'Stable*'
     tags:
       - 'v*'
