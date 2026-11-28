@@ -93,6 +93,10 @@ QGCApplication::QGCApplication(int& argc, char* argv[], const QGCCommandLinePars
 #endif
     }
     setApplicationName(applicationName);
+#ifdef QGC_WINDOWS_DISPLAY_NAME
+    // The internal application name identifies the existing QSettings and data directories.
+    setApplicationDisplayName(QStringLiteral(QGC_WINDOWS_DISPLAY_NAME));
+#endif
     setDesktopFileName(QGC_PACKAGE_NAME);
     setOrganizationName(QGC_ORG_NAME);
     setOrganizationDomain(QGC_ORG_DOMAIN);
@@ -430,7 +434,7 @@ void QGCApplication::showCriticalVehicleMessage(const QString& message)
 
 void QGCApplication::showAppMessage(const QString& message, const QString& title)
 {
-    const QString dialogTitle = title.isEmpty() ? applicationName() : title;
+    const QString dialogTitle = title.isEmpty() ? applicationDisplayName() : title;
 
     if (runningUnitTests()) {
         // Logged under QGCAppMessageLog so tests can assert expected dialogs via
@@ -482,7 +486,7 @@ void QGCApplication::showRebootVehicleMessage(const QString& message, const QStr
         return;
     }
 
-    const QString dialogTitle = title.isEmpty() ? applicationName() : title;
+    const QString dialogTitle = title.isEmpty() ? applicationDisplayName() : title;
 
     if (runningUnitTests()) {
         // Same log format as showAppMessage() so tests assert this via expectAppMessage()

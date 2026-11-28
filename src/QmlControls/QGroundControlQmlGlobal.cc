@@ -27,6 +27,7 @@
 
 #include <QtCore/QLineF>
 #include <QtCore/QSettings>
+#include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
 
@@ -375,5 +376,5 @@ QString QGroundControlQmlGlobal::telemetryFileExtension() const
 
 QString QGroundControlQmlGlobal::appName()
 {
-    return QCoreApplication::applicationName();
+    return QGuiApplication::applicationDisplayName();
 }

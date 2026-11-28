@@ -217,7 +217,7 @@ jobs:
           }
           $installed = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$appName"
           if ($installed.DisplayName -ne $displayName -or $installed.InstallLocation -ne $installDir) { throw 'Incorrect Windows registration' }
-          if ((Get-Item $binary).VersionInfo.ProductName -ne $appName) { throw 'Incorrect executable product name' }
+          if ((Get-Item $binary).VersionInfo.ProductName -cne $displayName) { throw 'Incorrect executable product name' }
           $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) "$displayName\$displayName.lnk"
           if ((New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath -ne $binary) { throw 'Incorrect Start menu shortcut' }
           "binary=$binary" >> $env:GITHUB_OUTPUT
@@ -255,6 +255,40 @@ jobs:
         with:
           binary-path: ${{ steps.rocket-install.outputs.binary }}
           type: exe
+
+      - name: Check the installed application's window title
+        if: matrix.build_type == 'Release' && matrix.arch != 'win64_msvc2022_arm64_cross_compiled'
+        shell: pwsh
+        env:
+          PATH: ${{ env.QGC_VERIFY_INSTALLED_PATH || env.PATH }}
+          HYRUS_INSTALLED_EXE: ${{ steps.rocket-install.outputs.binary }}
+          QT_QUICK_BACKEND: software
+        run: |
+          $expected = 'HyRUS Ground Station'
+          $application = Start-Process -FilePath $env:HYRUS_INSTALLED_EXE -WorkingDirectory (Split-Path $env:HYRUS_INSTALLED_EXE) -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(60)
+            do {
+              $application.Refresh()
+              if ($application.HasExited) { throw 'HyRUS exited before showing a window' }
+              $caption = $application.MainWindowTitle
+              if ($caption -ceq $expected) {
+                Write-Host "Verified window title: $caption"
+                exit 0
+              }
+              Start-Sleep -Milliseconds 250
+            } while ((Get-Date) -lt $deadline)
+            throw "Expected '$expected', got '$caption'"
+          } finally {
+            $application.Refresh()
+            if (!$application.HasExited) {
+              if (!$application.CloseMainWindow() -or !$application.WaitForExit(5000)) {
+                $application.Kill()
+                $application.WaitForExit()
+              }
+            }
+            $application.Dispose()
+          }
 
       - name: Verify official QGC survives rocket app installation and removal
         if: matrix.build_type == 'Release' && matrix.variant == 'amd64'
